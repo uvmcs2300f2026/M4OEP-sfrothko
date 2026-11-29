@@ -1,13 +1,14 @@
 #version 330 core
 
+in vec2 uv;
 out vec4 FragColor;
 
-uniform vec4 shapeColor;
+uniform sampler2D tex;
+uniform float maxValue;
 
-void main()
-{
-    // How does the fragment shader know about the shapeColor variable?
-    // It is passed as a uniform variable from the shape's setUniform method.
-    // FragColor is a built-in variable that holds the color of the fragment.
-    FragColor = shapeColor;
+void main() {
+    float count = texture(tex, uv).r;
+    // normalized value
+    float normalized = log(1.0 + count) / log(1.0 + maxValue);
+    FragColor = vec4(normalized, normalized, normalized, 1.0);
 }

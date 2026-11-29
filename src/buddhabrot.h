@@ -1,0 +1,8 @@
+//
+// Created by Shade Rothkopf on 11/29/26.
+//
+
+#ifndef GRAPHICS_STARTER_BUDDHABROT_H
+#define GRAPHICS_STARTER_BUDDHABROT_H
+
+#endif //GRAPHICS_STARTER_BUDDHABROT_H

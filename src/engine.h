@@ -32,9 +32,18 @@ class Engine {
         unique_ptr<ShaderManager> shaderManager;
         Shader shapeShader;
 
-        /// @brief Shapes to be rendered.
-        /// @details Initialized in initShapes()
-        vector<unique_ptr<Shape>> shapes;
+        // /// @brief Shapes to be rendered.
+        // /// @details Initialized in initShapes()
+        // vector<unique_ptr<Shape>> shapes;
+
+        vector<float> frequencies;
+
+
+        unsigned int quadVAO = 0, quadVBO = 0;
+        unsigned int textureID;
+        Shader buddhaShader;
+        double maxValue;
+
 
         double MouseX, MouseY;
 
@@ -55,7 +64,9 @@ class Engine {
         void initShaders();
 
         /// @brief Initializes the shapes to be rendered.
-        void initShapes();
+        void initFrequencies();
+
+        void initQuad();
 
         /// @brief Processes input from the user.
         /// @details (e.g. keyboard input, mouse input, etc.)

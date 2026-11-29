@@ -1,11 +1,14 @@
 #include "engine.h"
 #include <iostream>
 
+#include "glm/ext/scalar_common.hpp"
+
 
 Engine::Engine() : keys() {
     this->initWindow();
     this->initShaders();
-    this->initShapes();
+    this->initFrequencies();
+    this->initQuad();
 }
 
 Engine::~Engine() {}
@@ -59,17 +62,66 @@ void Engine::initShaders() {
     shaderManager = make_unique<ShaderManager>();
 
     // Load shader into shader manager and retrieve it
-    shapeShader = this->shaderManager->loadShader("../res/shaders/shape.vert",
-                                                  "../res/shaders/shape.frag",
-                                                  nullptr, "shape");
+    buddhaShader = shaderManager->loadShader("../res/shaders/buddhabrot.vert",
+                                          "../res/shaders/buddhabrot.frag",
+                                          nullptr, "buddha");
 
     // Set uniforms that never change
-    shapeShader.use().setMatrix4("projection", this->PROJECTION);
+    buddhaShader.use().setMatrix4("projection", this->PROJECTION);
 }
 
-void Engine::initShapes() {
-    shapes.push_back(make_unique<Rect>(shapeShader, vec2(0, 0), vec2(300,300), color(1,1,1,1)));
+void Engine::initFrequencies() {
+    // shapes.push_back(make_unique<Rect>(shapeShader, vec2(0, 0), vec2(300,300), color(1,1,1,1)));
 
+    frequencies.resize(width*height);
+    for (unsigned int y = 0; y < height; y++) {
+        for (unsigned int x = 0; x < width; x++) {
+            // flat list that is row-indexed!
+            frequencies[y * width + x] = 1.0;
+        }
+    }
+
+
+    glGenTextures(1, &textureID);
+    glBindTexture(GL_TEXTURE_2D, textureID);
+
+    // parameters: set these BEFORE the texture will sample correctly
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    // allocate storage and upload the initial data
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, width, height, 0, GL_RED, GL_FLOAT, frequencies.data());
+
+
+
+    glBindTexture(GL_TEXTURE_2D, textureID);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RED, GL_FLOAT, frequencies.data());
+
+
+}
+
+void Engine::initQuad() {
+    float quad[] = {
+        -1.0f, -1.0f,   // bottom left
+         1.0f, -1.0f,   // bottom right
+        -1.0f,  1.0f,   // top left
+         1.0f,  1.0f    // top right
+    };
+
+    glGenVertexArrays(1, &quadVAO);
+    glGenBuffers(1, &quadVBO);
+
+    glBindVertexArray(quadVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, quadVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+
+    // location 0, 2 floats per vertex: matches "layout (location = 0) in vec2 pos"
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(0);
+
+    glBindVertexArray(0);
 }
 
 void Engine::processInput() {
@@ -90,12 +142,12 @@ void Engine::processInput() {
     deltaTime = currentFrame - lastFrame;
     lastFrame = currentFrame;
 
-    // Respond to the arrow keys here! (Code is in README)
-    float speed = 200.0f * deltaTime;
-    if (keys[GLFW_KEY_UP]) shapes[0]->moveY(speed);
-    if (keys[GLFW_KEY_DOWN]) shapes[0]->moveY(-speed);
-    if (keys[GLFW_KEY_LEFT]) shapes[0]->moveX(-speed);
-    if (keys[GLFW_KEY_RIGHT]) shapes[0]->moveX(speed);
+    // // Respond to the arrow keys here! (Code is in README)
+    // float speed = 200.0f * deltaTime;
+    // if (keys[GLFW_KEY_UP]) shapes[0]->moveY(speed);
+    // if (keys[GLFW_KEY_DOWN]) shapes[0]->moveY(-speed);
+    // if (keys[GLFW_KEY_LEFT]) shapes[0]->moveX(-speed);
+    // if (keys[GLFW_KEY_RIGHT]) shapes[0]->moveX(speed);
 }
 
 void Engine::update() {
@@ -104,17 +156,33 @@ void Engine::update() {
     deltaTime = currentFrame - lastFrame;
     lastFrame = currentFrame;
 
+
+    // update the max value in the histogram so we can display normalized values
+    maxValue = 0.0;
+    for (float &i : frequencies) {
+        if (i > maxValue) {
+            maxValue = i;
+        }
+    }
+
+
+    glBindTexture(GL_TEXTURE_2D, textureID);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RED, GL_FLOAT, frequencies.data());
+
+
+
+
     // Make updates here! (Code is in README)
-    float scale = (sin(currentFrame) + 1.0) / 2.0;  // Varies between 0 and 1
-    shapes[0]->setSize(vec2(300 * scale, 300 * scale));
+    // float scale = (sin(currentFrame) + 1.0) / 2.0;  // Varies between 0 and 1
+    // shapes[0]->setSize(vec2(300 * scale, 300 * scale));
 
-    shapes[0]->rotateShape(90.0f, 0.01);
-
-    float phaseAngle = currentFrame * 1.5f; // You can adjust this value to make the colors change faster or slower
-    float red   = sin(phaseAngle + 0) * 0.5f + 0.5f; // 0 degrees out of phase
-    float green = sin(phaseAngle + 2.0f * M_PI / 3.0f) * 0.5f + 0.5f;  // 120 degrees out of phase
-    float blue  = sin(phaseAngle + 4.0f * M_PI / 3.0f) * 0.5f + 0.5f;  // 240 degrees out of phase
-    shapes[0]->setColor(vec4(red, green, blue, 1.0f));
+    // shapes[0]->rotateShape(90.0f, 0.01);
+    //
+    // float phaseAngle = currentFrame * 1.5f; // You can adjust this value to make the colors change faster or slower
+    // float red   = sin(phaseAngle + 0) * 0.5f + 0.5f; // 0 degrees out of phase
+    // float green = sin(phaseAngle + 2.0f * M_PI / 3.0f) * 0.5f + 0.5f;  // 120 degrees out of phase
+    // float blue  = sin(phaseAngle + 4.0f * M_PI / 3.0f) * 0.5f + 0.5f;  // 240 degrees out of phase
+    // shapes[0]->setColor(vec4(red, green, blue, 1.0f));
 
     // This function polls for events like keyboard input and mouse movement
     // It needs to be called every frame
@@ -123,16 +191,18 @@ void Engine::update() {
 }
 
 void Engine::render() {
-    // glClearColor(1, 1, 0, 1);
-    // glClear(GL_COLOR_BUFFER_BIT);
+    glClearColor(1, 1, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
 
+    buddhaShader.use();
+    buddhaShader.setFloat("maxValue", maxValue);
+    buddhaShader.setInteger("tex", 0);
 
-    // Render shapes
-    // For each shape, call it's setUniforms() function and then call it's draw() function
-    for (const unique_ptr<Shape>& s : shapes) {
-        s->setUniforms();
-        s->draw();
-    }
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, textureID);
+
+    glBindVertexArray(quadVAO);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
     // This is glfw function call is required to display the final image on the screen
     // The front buffer contains the final image that is displayed.
